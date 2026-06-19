@@ -17,6 +17,7 @@
 #include "grenade/vx/network/abstract/calibration.h"
 #include "grenade/vx/network/abstract/clock_cycle_time_domain_runtimes.h"
 #include "grenade/vx/network/abstract/mapped_topology_rewrite/placement.h"
+#include "grenade/vx/network/abstract/mapped_topology_rewrite/populations_per_chip.h"
 #include "grenade/vx/network/abstract/mapped_topology_rewrite/routing.h"
 #include "grenade/vx/network/abstract/multicompartment/placement/algorithm_ruleset.h"
 #include "grenade/vx/network/abstract/plasticity_rule.h"
@@ -223,9 +224,36 @@ grenade::common::LinkedTopology GreedyMapper::operator()(
 
 	LOG4CXX_TRACE(m_logger, "Found partitioned: " << *mapped_topology << ".");
 
+	// Add new linked topology for splitting populations onto chips after placement
+	// This needs to be done before placement to ensure correct vertex desciptors in placement
+	// result.
+	{
+		AddLinkedTopologyRewrite add_linked_topology(mapped_topology);
+		add_linked_topology();
+
+		IdentityReplacementTopologyRewrite copy_rewrite(mapped_topology);
+		copy_rewrite();
+	}
+
 	// back end topology
 	hate::Timer mapping_timer;
 	auto placement_result = m_placer(*mapped_topology, executor.get_chips_per_connection());
+
+	// Split populations on chips
+	{
+		std::map<grenade::vx::common::ChipOnConnection, grenade::common::ConnectionOnExecutor>
+		    connection_per_chip;
+		for (auto const& [connection, chips] : executor.get_chips_per_connection()) {
+			for (auto const& chip : chips) {
+				connection_per_chip.emplace(chip, connection);
+			}
+		}
+		PopulationsPerChipTopologyRewrite(placement_result, connection_per_chip, mapped_topology)();
+
+		RecorderTopologyRewrite{mapped_topology}();
+
+		ProjectionTopologyRewrite{mapped_topology}();
+	}
 
 	{
 		AddLinkedTopologyRewrite add_linked_topology(mapped_topology);
