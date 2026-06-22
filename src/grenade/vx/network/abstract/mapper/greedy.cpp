@@ -17,6 +17,7 @@
 #include "grenade/vx/network/abstract/calibration.h"
 #include "grenade/vx/network/abstract/clock_cycle_time_domain_runtimes.h"
 #include "grenade/vx/network/abstract/mapped_topology_rewrite/placement.h"
+#include "grenade/vx/network/abstract/mapped_topology_rewrite/population_chip_transition.h"
 #include "grenade/vx/network/abstract/mapped_topology_rewrite/populations_per_chip.h"
 #include "grenade/vx/network/abstract/mapped_topology_rewrite/routing.h"
 #include "grenade/vx/network/abstract/multicompartment/placement/algorithm_ruleset.h"
@@ -253,6 +254,11 @@ grenade::common::LinkedTopology GreedyMapper::operator()(
 		RecorderTopologyRewrite{mapped_topology}();
 
 		ProjectionTopologyRewrite{mapped_topology}();
+	}
+
+	// Add external populations for population connections transitioning chips.
+	{
+		PopulationChipTransitionTopologyRewrite(placement_result, mapped_topology)();
 	}
 
 	{
