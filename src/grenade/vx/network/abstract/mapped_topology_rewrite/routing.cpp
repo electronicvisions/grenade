@@ -42,6 +42,7 @@
 #include "grenade/vx/network/abstract/recorder/madc.h"
 #include "grenade/vx/network/abstract/recorder/pad.h"
 #include "grenade/vx/network/abstract/recorder/spike.h"
+#include "grenade/vx/network/chip_getter.h"
 #include "grenade/vx/network/vertex/transformation/spike_lookup.h"
 #include "grenade/vx/signal_flow/vertex/background_spike_source.h"
 #include "grenade/vx/signal_flow/vertex/cadc_membrane_readout_view.h"
@@ -78,23 +79,23 @@ void RoutingRewrite::operator()() const
 {
 	std::map<
 	    grenade::common::ExecutionInstanceOnExecutor,
-	    std::map<common::ChipOnConnection, std::vector<grenade::common::VertexOnTopology>>>
-	    partitioned_vertices_per_chip_per_execution_instance;
+	    std::map<common::ChipOnConnection, std::set<grenade::common::VertexOnTopology>>>
+	    partitioned_vertices_per_chip_per_execution_instance = ChipGetter()(get_topology());
 
 	std::map<grenade::common::ExecutionInstanceOnExecutor, grenade::common::TimeDomainOnTopology>
 	    m_time_domains;
 
-	for (auto const& vertex_descriptor : get_topology().get_reference().vertices()) {
-		auto const& partitioned_vertex = dynamic_cast<grenade::common::PartitionedVertex const&>(
-		    get_topology().get_reference().get(vertex_descriptor));
-		auto const& execution_instance_on_executor =
-		    partitioned_vertex.get_execution_instance_on_executor().value();
-		if (partitioned_vertex.get_time_domain()) {
-			partitioned_vertices_per_chip_per_execution_instance
-			    [execution_instance_on_executor][grenade::vx::common::ChipOnConnection()]
-			        .push_back(vertex_descriptor);
-			m_time_domains[execution_instance_on_executor] =
-			    partitioned_vertex.get_time_domain().value();
+	for (auto const& [execution_instance, partitioned_vertices_per_chip] :
+	     partitioned_vertices_per_chip_per_execution_instance) {
+		for (auto const& [chip, partitioned_vertices] : partitioned_vertices_per_chip) {
+			for (auto const& vertex_descriptor : partitioned_vertices) {
+				auto vertex_time_domain = dynamic_cast<grenade::common::PartitionedVertex const&>(
+				                              get_topology().get_reference().get(vertex_descriptor))
+				                              .get_time_domain();
+				if (vertex_time_domain) {
+					m_time_domains[execution_instance] = vertex_time_domain.value();
+				}
+			}
 		}
 	}
 
@@ -116,8 +117,12 @@ void RoutingRewrite::operator()() const
 	std::map<
 	    grenade::common::ExecutionInstanceOnExecutor,
 	    std::reference_wrapper<ExternalSourceNeuronMapping const>>
-	    external_source_neuron_mappings;
-	std::map<grenade::common::ExecutionInstanceOnExecutor, grenade::common::VertexOnTopology>
+	    external_source_neuron_mappings; // TO-DO Either mapping over chips or delete as it is
+	                                     // unused
+
+	std::map<
+	    grenade::common::ExecutionInstanceOnExecutor,
+	    std::map<grenade::vx::common::ChipOnConnection, grenade::common::VertexOnTopology>>
 	    crossbar_l2_inputs;
 
 	for (auto const& vertex_descriptor : get_topology().vertices()) {
@@ -125,28 +130,35 @@ void RoutingRewrite::operator()() const
 		        dynamic_cast<signal_flow::vertex::CrossbarL2Input const*>(
 		            &get_topology().get(vertex_descriptor));
 		    crossbar_l2_input) {
-			crossbar_l2_inputs.emplace(
-			    crossbar_l2_input->get_execution_instance_on_executor().value(), vertex_descriptor);
+			crossbar_l2_inputs[crossbar_l2_input->get_execution_instance_on_executor().value()]
+			    .emplace(crossbar_l2_input->chip_on_connection, vertex_descriptor);
 		}
 	}
 
 	std::map<
 	    grenade::common::ExecutionInstanceOnExecutor,
 	    std::map<
-	        halco::hicann_dls::vx::v3::BackgroundSpikeSourceOnDLS,
-	        grenade::common::VertexOnTopology>>
+	        grenade::vx::common::ChipOnConnection,
+	        std::map<
+	            halco::hicann_dls::vx::v3::BackgroundSpikeSourceOnDLS,
+	            grenade::common::VertexOnTopology>>>
 	    background_spike_sources;
 
 	std::map<
 	    grenade::common::ExecutionInstanceOnExecutor,
 	    std::map<
-	        grenade::common::VertexOnTopology,
-	        std::map<halco::hicann_dls::vx::v3::NeuronRowOnDLS, grenade::common::VertexOnTopology>>>
+	        grenade::vx::common::ChipOnConnection,
+	        std::map<
+	            grenade::common::VertexOnTopology,
+	            std::map<
+	                halco::hicann_dls::vx::v3::NeuronRowOnDLS, grenade::common::VertexOnTopology>>>>
 	    locally_placed_neuron_populations;
 
 	std::map<
-	    grenade::common::VertexOnTopology,
-	    std::vector<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>>
+	    grenade::vx::common::ChipOnConnection,
+	    std::map<
+	        grenade::common::VertexOnTopology,
+	        std::vector<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>>>
 	    locally_placed_neuron_anchors;
 
 	// set labels in populations
@@ -169,10 +181,20 @@ void RoutingRewrite::operator()() const
 				// vertex, possible since the links are in the graph
 				auto const& partitioned_vertex = dynamic_cast<grenade::common::Population const&>(
 				    get_topology().get_reference().get(partitioned_vertex_descriptor));
+
+
+				auto const mapped_vertex_descriptors =
+				    get_topology().links(inter_graph_hyper_edge_descriptor);
+				assert(mapped_vertex_descriptors.size() == 1);
+				auto const& mapped_vertex_descriptor = mapped_vertex_descriptors.front();
+				auto const& mapped_vertex =
+				    dynamic_cast<signal_flow::vertex::CrossbarL2Input const&>(
+				        get_topology().get(mapped_vertex_descriptor));
+
 				auto const& partitioned_vertex_labels =
 				    routing_result.chips
 				        .at(partitioned_vertex.get_execution_instance_on_executor().value())
-				        .at(grenade::vx::common::ChipOnConnection())
+				        .at(mapped_vertex.chip_on_connection)
 				        .external_spike_labels.at(partitioned_vertex_descriptor);
 				ExternalSourceNeuronMapping::Labels::value_type local_labels;
 				for (size_t i = 0; i < partitioned_vertex.get_shape().size(); ++i) {
@@ -201,18 +223,21 @@ void RoutingRewrite::operator()() const
 					    dynamic_cast<grenade::common::Population const&>(
 					        get_topology().get_reference().get(partitioned_vertex_descriptor));
 					assert(p == 0);
-					auto const& local_labels =
-					    routing_result.chips
-					        .at(partitioned_vertex.get_execution_instance_on_executor().value())
-					        .at(grenade::vx::common::ChipOnConnection())
-					        .background_spike_source_labels.at(partitioned_vertex_descriptor);
 
 					auto const& mapped_vertex =
 					    dynamic_cast<signal_flow::vertex::BackgroundSpikeSource const&>(
 					        get_topology().get(mapped_vertex_descriptor));
+
+					auto const& local_labels =
+					    routing_result.chips
+					        .at(partitioned_vertex.get_execution_instance_on_executor().value())
+					        .at(mapped_vertex.chip_on_connection)
+					        .background_spike_source_labels.at(partitioned_vertex_descriptor);
+
+
 					background_spike_sources[partitioned_vertex.get_execution_instance_on_executor()
-					                             .value()][mapped_vertex.coordinate] =
-					    mapped_vertex_descriptor;
+					                             .value()][mapped_vertex.chip_on_connection]
+					                        [mapped_vertex.coordinate] = mapped_vertex_descriptor;
 					auto const hemisphere = mapped_vertex.coordinate.toPADIBusOnDLS()
 					                            .toPADIBusBlockOnDLS()
 					                            .toHemisphereOnDLS();
@@ -226,7 +251,7 @@ void RoutingRewrite::operator()() const
 					poisson_source_neuron_mapping->masks.at(i) =
 					    routing_result.chips
 					        .at(partitioned_vertex.get_execution_instance_on_executor().value())
-					        .at(grenade::vx::common::ChipOnConnection())
+					        .at(mapped_vertex.chip_on_connection)
 					        .background_spike_source_masks.at(partitioned_vertex_descriptor)
 					        .at(hemisphere);
 					p++;
@@ -249,15 +274,18 @@ void RoutingRewrite::operator()() const
 			                   get_topology().links(inter_graph_hyper_edge_descriptor)) {
 				auto const& mapped_vertex = dynamic_cast<signal_flow::vertex::NeuronView const&>(
 				    get_topology().get(mapped_vertex_descriptor));
-				locally_placed_neuron_populations[mapped_vertex.get_execution_instance_on_executor()
-				                                      .value()][partitioned_vertex_descriptor]
-				                                 [mapped_vertex.row] = mapped_vertex_descriptor;
 				// TODO: could be easier if routing result is stored directly per partitioned
 				// vertex, possible since the links are in the graph
 				for (size_t neuron_index = 0;
 				     auto const& [n, neuron_anchor] : locally_placed_neuron_mapping->anchors) {
-					locally_placed_neuron_anchors[partitioned_vertex_descriptor].push_back(
-					    std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(neuron_anchor));
+					locally_placed_neuron_populations
+					    [mapped_vertex.get_execution_instance_on_executor().value()]
+					    [mapped_vertex.chip_on_connection][partitioned_vertex_descriptor]
+					    [mapped_vertex.row] = mapped_vertex_descriptor;
+					locally_placed_neuron_anchors
+					    [mapped_vertex.chip_on_connection][partitioned_vertex_descriptor]
+					        .push_back(std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+					            neuron_anchor));
 					auto const placed_compartments =
 					    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
 					        partitioned_locally_placed_neuron.shape,
@@ -267,7 +295,7 @@ void RoutingRewrite::operator()() const
 						auto const& local_labels =
 						    routing_result.chips
 						        .at(partitioned_vertex.get_execution_instance_on_executor().value())
-						        .at(grenade::vx::common::ChipOnConnection())
+						        .at(mapped_vertex.chip_on_connection)
 						        .internal_neuron_labels.at(partitioned_vertex_descriptor)
 						        .at(neuron_index)
 						        .at(compartment);
@@ -293,15 +321,18 @@ void RoutingRewrite::operator()() const
 	std::map<
 	    grenade::common::ExecutionInstanceOnExecutor,
 	    std::map<
-	        grenade::common::VertexOnTopology,
-	        std::map<halco::hicann_dls::vx::v3::SynramOnDLS, grenade::common::VertexOnTopology>>>
+	        grenade::vx::common::ChipOnConnection,
+	        std::map<
+	            grenade::common::VertexOnTopology,
+	            std::map<
+	                halco::hicann_dls::vx::v3::SynramOnDLS, grenade::common::VertexOnTopology>>>>
 	    projections;
 
 	for (auto const& [execution_instance, partitioned_vertices_per_chip] :
 	     partitioned_vertices_per_chip_per_execution_instance) {
 		for (auto const& [chip, partitioned_vertices] : partitioned_vertices_per_chip) {
-			auto const& local_routing_result = routing_result.chips.at(execution_instance)
-			                                       .at(grenade::vx::common::ChipOnConnection());
+			auto const& local_routing_result = routing_result.chips.at(execution_instance).at(chip);
+
 
 			std::optional<grenade::common::TimeDomainOnTopology> time_domain;
 
@@ -378,20 +409,21 @@ void RoutingRewrite::operator()() const
 								            columns.find(placed_conn.synapse_on_row)))});
 								mapped_labels.at(ss).push_back(placed_conn.label);
 							}
-							projections[execution_instance][partitioned_vertex_descriptor][synram] =
-							    get_topology().add_vertex(
-							        signal_flow::vertex::SynapseArrayViewSparse(
-							            synram,
-							            signal_flow::vertex::SynapseArrayViewSparse::Rows(
-							                rows.begin(), rows.end()),
-							            signal_flow::vertex::SynapseArrayViewSparse::Columns(
-							                columns.begin(), columns.end()),
-							            std::move(synapses), common::ChipOnConnection(),
-							            partitioned_vertex.get_time_domain().value(),
-							            execution_instance));
+							projections[execution_instance][chip][partitioned_vertex_descriptor]
+							           [synram] = get_topology().add_vertex(
+							               signal_flow::vertex::SynapseArrayViewSparse(
+							                   synram,
+							                   signal_flow::vertex::SynapseArrayViewSparse::Rows(
+							                       rows.begin(), rows.end()),
+							                   signal_flow::vertex::SynapseArrayViewSparse::Columns(
+							                       columns.begin(), columns.end()),
+							                   std::move(synapses), chip,
+							                   partitioned_vertex.get_time_domain().value(),
+							                   execution_instance));
 							time_domain = partitioned_vertex.get_time_domain().value();
 							mapped_vertex_descriptors.push_back(
 							    projections.at(execution_instance)
+							        .at(chip)
 							        .at(partitioned_vertex_descriptor)
 							        .at(synram));
 
@@ -401,11 +433,13 @@ void RoutingRewrite::operator()() const
 								auto const target_descriptor =
 								    get_topology().get_reference().target(out_edge_descriptor);
 								if (!locally_placed_neuron_populations.at(execution_instance)
+								         .at(chip)
 								         .contains(target_descriptor)) {
 									continue;
 								}
 								auto const mapped_target_descriptor =
 								    locally_placed_neuron_populations.at(execution_instance)
+								        .at(chip)
 								        .at(target_descriptor)
 								        .at(synram.toNeuronRowOnDLS());
 								auto const& mapped_target_vertex =
@@ -429,6 +463,7 @@ void RoutingRewrite::operator()() const
 								}
 								get_topology().add_edge(
 								    projections.at(execution_instance)
+								        .at(chip)
 								        .at(partitioned_vertex_descriptor)
 								        .at(synram),
 								    mapped_target_descriptor,
@@ -571,7 +606,8 @@ void RoutingRewrite::operator()() const
 								auto const atomic_neuron =
 								    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
 								        internal_source_neuron->shape,
-								        locally_placed_neuron_anchors.at(source_vertex_descriptor)
+								        locally_placed_neuron_anchors.at(chip)
+								            .at(source_vertex_descriptor)
 								            .at(neurons_on_population.at(i).value.at(0)))
 								        .get_placed_compartments()
 								        .at(compartment_on_neuron)
@@ -604,8 +640,8 @@ void RoutingRewrite::operator()() const
 					if (!crossbar_l2_output) {
 						crossbar_l2_output =
 						    get_topology().add_vertex(signal_flow::vertex::CrossbarL2Output(
-						        true, common::ChipOnConnection(),
-						        partitioned_vertex.get_time_domain().value(), execution_instance));
+						        true, chip, partitioned_vertex.get_time_domain().value(),
+						        execution_instance));
 						crossbar_l2_outputs.emplace(execution_instance, *crossbar_l2_output);
 					} else if (
 					    get_topology()
@@ -617,8 +653,8 @@ void RoutingRewrite::operator()() const
 						get_topology().set(
 						    *crossbar_l2_output,
 						    signal_flow::vertex::CrossbarL2Output(
-						        true, common::ChipOnConnection(),
-						        partitioned_vertex.get_time_domain().value(), execution_instance));
+						        true, chip, partitioned_vertex.get_time_domain().value(),
+						        execution_instance));
 					}
 
 					get_topology().add_inter_graph_hyper_edge(
@@ -702,7 +738,8 @@ void RoutingRewrite::operator()() const
 							auto const atomic_neuron =
 							    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
 							        internal_source_neuron.shape,
-							        locally_placed_neuron_anchors.at(source_vertex_descriptor)
+							        locally_placed_neuron_anchors.at(chip)
+							            .at(source_vertex_descriptor)
 							            .at(neuron_indices.at(neuron_on_population)))
 							        .get_placed_compartments()
 							        .at(compartment_on_neuron)
@@ -731,8 +768,7 @@ void RoutingRewrite::operator()() const
 						            ? signal_flow::vertex::CADCMembraneReadoutView::Mode::
 						                  periodic_on_dram
 						            : signal_flow::vertex::CADCMembraneReadoutView::Mode::periodic,
-						        common::ChipOnConnection(), time_domain.value(),
-						        execution_instance)));
+						        chip, time_domain.value(), execution_instance)));
 					}
 					get_topology().add_inter_graph_hyper_edge(
 					    mapped_vertex_descriptors, {partitioned_vertex_descriptor},
@@ -815,7 +851,8 @@ void RoutingRewrite::operator()() const
 							auto const atomic_neuron =
 							    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
 							        internal_source_neuron.shape,
-							        locally_placed_neuron_anchors.at(source_vertex_descriptor)
+							        locally_placed_neuron_anchors.at(chip)
+							            .at(source_vertex_descriptor)
 							            .at(neuron_indices.at(neuron_on_population)))
 							        .get_placed_compartments()
 							        .at(compartment_on_neuron)
@@ -906,7 +943,8 @@ void RoutingRewrite::operator()() const
 							auto const atomic_neuron =
 							    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
 							        internal_source_neuron.shape,
-							        locally_placed_neuron_anchors.at(source_vertex_descriptor)
+							        locally_placed_neuron_anchors.at(chip)
+							            .at(source_vertex_descriptor)
 							            .at(neuron_indices.at(neuron_on_population)))
 							        .get_placed_compartments()
 							        .at(compartment_on_neuron)
@@ -925,8 +963,7 @@ void RoutingRewrite::operator()() const
 						pad_recorder_vertex_descriptors.push_back(
 						    get_topology().add_vertex(signal_flow::vertex::PadReadoutView(
 						        atomic_neurons.at(channel_on_recorder),
-						        partitioned_pad_recorder->get_pads().at(channel_on_recorder),
-						        common::ChipOnConnection(),
+						        partitioned_pad_recorder->get_pads().at(channel_on_recorder), chip,
 						        partitioned_vertex.get_time_domain().value(), execution_instance)));
 					}
 					get_topology().add_inter_graph_hyper_edge(
@@ -948,13 +985,13 @@ void RoutingRewrite::operator()() const
 				if (atomic_neurons.size() == 1) {
 					mapped_vertex_descriptor =
 					    get_topology().add_vertex(signal_flow::vertex::MADCReadoutView(
-					        atomic_neurons.at(0), std::nullopt, common::ChipOnConnection(),
-					        time_domain.value(), execution_instance));
+					        atomic_neurons.at(0), std::nullopt, chip, time_domain.value(),
+					        execution_instance));
 				} else {
 					mapped_vertex_descriptor =
 					    get_topology().add_vertex(signal_flow::vertex::MADCReadoutView(
-					        atomic_neurons.at(0), atomic_neurons.at(1), common::ChipOnConnection(),
-					        time_domain.value(), execution_instance));
+					        atomic_neurons.at(0), atomic_neurons.at(1), chip, time_domain.value(),
+					        execution_instance));
 				}
 
 				get_topology().add_inter_graph_hyper_edge(
@@ -967,8 +1004,7 @@ void RoutingRewrite::operator()() const
 	for (auto const& [execution_instance, partitioned_vertices_per_chip] :
 	     partitioned_vertices_per_chip_per_execution_instance) {
 		for (auto const& [chip, partitioned_vertices] : partitioned_vertices_per_chip) {
-			auto const& local_routing_result = routing_result.chips.at(execution_instance)
-			                                       .at(grenade::vx::common::ChipOnConnection());
+			auto const& local_routing_result = routing_result.chips.at(execution_instance).at(chip);
 
 			// add inter-exection-instance spike forwarding
 			for (auto const& partitioned_vertex_descriptor : partitioned_vertices) {
@@ -1104,7 +1140,7 @@ void RoutingRewrite::operator()() const
 												        .at(population
 												                ->get_execution_instance_on_executor()
 												                .value())
-												        .at(grenade::vx::common::ChipOnConnection())
+												        .at(chip)
 												        .external_spike_labels.at(
 												            partitioned_vertex_descriptor);
 
@@ -1138,26 +1174,32 @@ void RoutingRewrite::operator()() const
 
 											get_topology().add_edge(
 											    spike_lookup_vertex_descriptor,
-											    crossbar_l2_inputs.at(
-											        population->get_execution_instance_on_executor()
-											            .value()),
+											    crossbar_l2_inputs
+											        .at(population
+											                ->get_execution_instance_on_executor()
+											                .value())
+											        .at(chip),
 											    grenade::common::Edge(
 											        grenade::common::CuboidMultiIndexSequence({1}),
 											        grenade::common::CuboidMultiIndexSequence(
 											            {1})));
-										} else {
-											throw std::runtime_error(
-											    "Delay cell population getting input from vertex "
-											    "other "
-											    "than spike recorder is not supported.");
 										}
 									}
+								} else if (auto const locally_placed_neuron =
+								               dynamic_cast<LocallyPlacedNeuron const*>(
+								                   &source_population->get_cell());
+								           locally_placed_neuron) {
+									continue;
+								} else if (auto const poisson_source_neuron =
+								               dynamic_cast<PoissonSourceNeuron const*>(
+								                   &source_population->get_cell());
+								           poisson_source_neuron) {
+									continue;
 								} else {
 									throw std::runtime_error(
-									    "External source neuron population getting input from "
-									    "other "
-									    "population which is not a delay cell population is not "
-									    "supported.");
+									    "External source neuron population getting input "
+									    "from "
+									    "other population with unsupported cell type. ");
 								}
 							} else if (auto const spike_recorder =
 							               dynamic_cast<SpikeRecorder const*>(&source);
@@ -1200,7 +1242,7 @@ void RoutingRewrite::operator()() const
 									    routing_result.chips
 									        .at(population->get_execution_instance_on_executor()
 									                .value())
-									        .at(grenade::vx::common::ChipOnConnection())
+									        .at(chip)
 									        .external_spike_labels.at(partitioned_vertex_descriptor)
 									        .at(channel_on_population.value.at(0));
 
@@ -1236,18 +1278,21 @@ void RoutingRewrite::operator()() const
 
 								get_topology().add_edge(
 								    spike_lookup_vertex_descriptor,
-								    crossbar_l2_inputs.at(
-								        population->get_execution_instance_on_executor().value()),
+								    crossbar_l2_inputs
+								        .at(population->get_execution_instance_on_executor()
+								                .value())
+								        .at(chip),
 								    grenade::common::Edge(
 								        grenade::common::CuboidMultiIndexSequence({1}),
 								        grenade::common::CuboidMultiIndexSequence({1})));
 							} else {
-								throw std::runtime_error(
-								    "External source neuron population getting input from other "
-								    "population which is not a delay cell population  or vertex "
-								    "which "
-								    "is not a spike recorder is not "
-								    "supported.");
+								throw std::runtime_error("External source neuron population "
+								                         "getting input from other "
+								                         "population which is not a delay cell "
+								                         "population  or vertex "
+								                         "which "
+								                         "is not a spike recorder is not "
+								                         "supported.");
 							}
 						}
 					}
@@ -1262,8 +1307,8 @@ void RoutingRewrite::operator()() const
 			     local_routing_result.synapse_driver_compare_masks) {
 				synapse_driver_vertex_descriptors[synapse_driver_on_dls] =
 				    get_topology().add_vertex(signal_flow::vertex::SynapseDriver(
-				        synapse_driver_on_dls, common::ChipOnConnection(),
-				        m_time_domains.at(execution_instance), execution_instance));
+				        synapse_driver_on_dls, chip, m_time_domains.at(execution_instance),
+				        execution_instance));
 				signal_flow::vertex::SynapseDriver::Parameterization parameterization;
 				parameterization.enable_address_out = true;
 				parameterization.row_address_compare_mask = compare_mask;
@@ -1276,7 +1321,7 @@ void RoutingRewrite::operator()() const
 				    grenade::common::FixtureInterTopologyHyperEdge(1, std::move(parameterization)));
 
 				for (auto const& [partitioned_vertex_descriptor, synapses] :
-				     projections.at(execution_instance)) {
+				     projections.at(execution_instance).at(chip)) {
 					for (auto const& [synram, synapse_vertex_descriptor] : synapses) {
 						if (synram !=
 						    synapse_driver_on_dls.toSynapseDriverBlockOnDLS().toSynramOnDLS()) {
@@ -1335,8 +1380,8 @@ void RoutingRewrite::operator()() const
 				}
 				padi_bus_vertex_descriptors[padi_bus_on_dls] =
 				    get_topology().add_vertex(signal_flow::vertex::PADIBus(
-				        padi_bus_on_dls, common::ChipOnConnection(),
-				        m_time_domains.at(execution_instance), execution_instance));
+				        padi_bus_on_dls, chip, m_time_domains.at(execution_instance),
+				        execution_instance));
 
 				for (auto const& [synapse_driver_on_dls, synapse_driver_vertex_descriptor] :
 				     synapse_driver_vertex_descriptors) {
@@ -1363,8 +1408,8 @@ void RoutingRewrite::operator()() const
 			     local_routing_result.crossbar_nodes) {
 				auto const crossbar_node_vertex_descriptor =
 				    get_topology().add_vertex(signal_flow::vertex::CrossbarNode(
-				        crossbar_node_on_dls, common::ChipOnConnection(),
-				        m_time_domains.at(execution_instance), execution_instance));
+				        crossbar_node_on_dls, chip, m_time_domains.at(execution_instance),
+				        execution_instance));
 				get_topology().add_inter_graph_hyper_edge(
 				    {crossbar_node_vertex_descriptor}, {},
 				    grenade::common::FixtureInterTopologyHyperEdge(
@@ -1372,9 +1417,10 @@ void RoutingRewrite::operator()() const
 				        signal_flow::vertex::CrossbarNode::Parameterization(crossbar_node_config)));
 
 				if (crossbar_node_on_dls.toCrossbarInputOnDLS().toSPL1Address()) {
-					if (crossbar_l2_inputs.contains(execution_instance)) {
+					if (crossbar_l2_inputs.contains(execution_instance) &&
+					    crossbar_l2_inputs.at(execution_instance).contains(chip)) {
 						get_topology().add_edge(
-						    crossbar_l2_inputs.at(execution_instance),
+						    crossbar_l2_inputs.at(execution_instance).at(chip),
 						    crossbar_node_vertex_descriptor,
 						    grenade::common::Edge(
 						        grenade::common::CuboidMultiIndexSequence({1}),
@@ -1385,7 +1431,7 @@ void RoutingRewrite::operator()() const
 				if (crossbar_node_on_dls.toCrossbarInputOnDLS().toNeuronEventOutputOnDLS()) {
 					if (locally_placed_neuron_populations.contains(execution_instance)) {
 						for (auto const& [_, neurons] :
-						     locally_placed_neuron_populations.at(execution_instance)) {
+						     locally_placed_neuron_populations.at(execution_instance).at(chip)) {
 							for (auto const& [neuron_row_on_dls, neuron_vertex_descriptor] :
 							     neurons) {
 								auto const& neuron_vertex =
@@ -1423,7 +1469,7 @@ void RoutingRewrite::operator()() const
 				if (background_spike_sources.contains(execution_instance)) {
 					for (
 					    auto const& [background_spike_source_on_dls, background_vertex_descriptor] :
-					    background_spike_sources.at(execution_instance)) {
+					    background_spike_sources.at(execution_instance).at(chip)) {
 						if (background_spike_source_on_dls.toCrossbarInputOnDLS() ==
 						    crossbar_node_on_dls.toCrossbarInputOnDLS()) {
 							get_topology().add_edge(
@@ -1487,6 +1533,7 @@ void RoutingRewrite::operator()() const
 						    source_population_section) {
 							for (auto const& [neuron_row_on_dls, neuron_vertex_descriptor] :
 							     locally_placed_neuron_populations.at(execution_instance)
+							         .at(chip)
 							         .at(source_vertex_descriptor)) {
 								auto const& neuron_vertex =
 								    dynamic_cast<signal_flow::vertex::NeuronView const&>(
@@ -1508,7 +1555,9 @@ void RoutingRewrite::operator()() const
 						        dynamic_cast<grenade::common::Projection const*>(&source_vertex);
 						    source_projection_section) {
 							for (auto const& [synram_on_dls, synapse_vertex_descriptor] :
-							     projections.at(execution_instance).at(source_vertex_descriptor)) {
+							     projections.at(execution_instance)
+							         .at(chip)
+							         .at(source_vertex_descriptor)) {
 								auto const& synapse_vertex = dynamic_cast<
 								    signal_flow::vertex::SynapseArrayViewSparse const&>(
 								    get_topology().get(synapse_vertex_descriptor));
@@ -1562,9 +1611,8 @@ void RoutingRewrite::operator()() const
 					auto const mapped_vertex_descriptor =
 					    get_topology().add_vertex(signal_flow::vertex::PlasticityRule(
 					        std::move(synapse_view_shapes), std::move(neuron_view_shapes),
-					        partitioned_plasticity->recording, partitioned_plasticity->id,
-					        common::ChipOnConnection(), m_time_domains.at(execution_instance),
-					        execution_instance));
+					        partitioned_plasticity->recording, partitioned_plasticity->id, chip,
+					        m_time_domains.at(execution_instance), execution_instance));
 					get_topology().add_inter_graph_hyper_edge(
 					    {mapped_vertex_descriptor}, {partitioned_vertex_descriptor},
 					    PlasticityRuleMapping());
@@ -1581,6 +1629,7 @@ void RoutingRewrite::operator()() const
 						    source_population_section) {
 							for (auto const& [neuron_row_on_dls, neuron_vertex_descriptor] :
 							     locally_placed_neuron_populations.at(execution_instance)
+							         .at(chip)
 							         .at(source_vertex_descriptor)) {
 								auto const& neuron_vertex =
 								    dynamic_cast<signal_flow::vertex::NeuronView const&>(
@@ -1601,7 +1650,9 @@ void RoutingRewrite::operator()() const
 						        dynamic_cast<grenade::common::Projection const*>(&source_vertex);
 						    source_projection_section) {
 							for (auto const& [synram_on_dls, synapse_vertex_descriptor] :
-							     projections.at(execution_instance).at(source_vertex_descriptor)) {
+							     projections.at(execution_instance)
+							         .at(chip)
+							         .at(source_vertex_descriptor)) {
 								auto const& synapse_vertex = dynamic_cast<
 								    signal_flow::vertex::SynapseArrayViewSparse const&>(
 								    get_topology().get(synapse_vertex_descriptor));

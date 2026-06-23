@@ -87,7 +87,8 @@ std::vector<ConnectumConnection> generate_connectum_from_abstract_network(
 		auto const connection_routing =
 		    build_connection_routing(topology, partitioned_vertex_descriptors);
 		routing::greedy::RoutingConstraints constraints(
-		    topology, partitioned_vertex_descriptors, connection_routing);
+		    topology, grenade::vx::common::ChipOnConnection(), partitioned_vertex_descriptors,
+		    connection_routing);
 
 		for (auto const& connection : constraints.get_external_connections()) {
 			connectum.push_back(ConnectumConnection{

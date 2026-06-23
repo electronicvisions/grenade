@@ -1,6 +1,7 @@
 #pragma once
 #include "grenade/common/linked_topology.h"
 #include "grenade/common/vertex_on_topology.h"
+#include "grenade/vx/common/chip_on_connection.h"
 #include "grenade/vx/genpybind.h"
 #include "grenade/vx/network/connection_routing_result.h"
 #include "grenade/vx/network/routing/greedy/routing_constraints.h"
@@ -42,6 +43,7 @@ struct RoutingBuilder
 
 	Result route(
 	    grenade::common::LinkedTopology const& topology,
+	    common::ChipOnConnection const& chip,
 	    std::vector<grenade::common::VertexOnTopology> const& partitioned_vertex_descriptors,
 	    ConnectionRoutingResult const& connection_routing_result,
 	    std::optional<GreedyRouter::Options> const& options = std::nullopt) const SYMBOL_VISIBLE;

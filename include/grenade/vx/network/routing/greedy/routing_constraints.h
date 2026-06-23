@@ -1,6 +1,7 @@
 #pragma once
 #include "grenade/common/linked_topology.h"
 #include "grenade/common/vertex_on_topology.h"
+#include "grenade/vx/common/chip_on_connection.h"
 #include "grenade/vx/network/connection_routing_result.h"
 #include "grenade/vx/network/receptor.h"
 #include "halco/common/typed_array.h"
@@ -30,6 +31,7 @@ struct RoutingConstraints
 	 */
 	RoutingConstraints(
 	    grenade::common::LinkedTopology const& topology,
+	    grenade::vx::common::ChipOnConnection const& chip,
 	    std::vector<grenade::common::VertexOnTopology> const& partitioned_vertex_descriptors,
 	    ConnectionRoutingResult const& connection_routing_result) SYMBOL_VISIBLE;
 
@@ -278,7 +280,9 @@ struct RoutingConstraints
 
 	std::map<
 	    grenade::common::VertexOnTopology,
-	    std::vector<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>>
+	    std::vector<std::tuple<
+	        grenade::vx::common::ChipOnConnection,
+	        halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>>>
 	get_anchors() const;
 
 	std::map<
@@ -291,6 +295,7 @@ struct RoutingConstraints
 
 private:
 	grenade::common::LinkedTopology const& m_topology;
+	grenade::vx::common::ChipOnConnection const& m_chip;
 	std::vector<grenade::common::VertexOnTopology> const& m_partitioned_vertex_descriptors;
 	ConnectionRoutingResult const& m_connection_routing_result;
 

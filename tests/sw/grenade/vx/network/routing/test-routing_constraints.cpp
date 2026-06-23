@@ -172,7 +172,8 @@ TEST(RoutingConstraints, check)
 		auto const connection_routing_result =
 		    build_connection_routing(*mapped_topology, partitioned_vertex_descriptors);
 		RoutingConstraints constraints(
-		    *mapped_topology, partitioned_vertex_descriptors, connection_routing_result);
+		    *mapped_topology, grenade::vx::common::ChipOnConnection(),
+		    partitioned_vertex_descriptors, connection_routing_result);
 		EXPECT_THROW(constraints.check(), std::runtime_error);
 	}
 	// too many synapse rows on PADI-bus
@@ -292,7 +293,8 @@ TEST(RoutingConstraints, check)
 		auto const connection_routing_result =
 		    build_connection_routing(*mapped_topology, partitioned_vertex_descriptors);
 		RoutingConstraints constraints(
-		    *mapped_topology, partitioned_vertex_descriptors, connection_routing_result);
+		    *mapped_topology, grenade::vx::common::ChipOnConnection(),
+		    partitioned_vertex_descriptors, connection_routing_result);
 		EXPECT_THROW(constraints.check(), std::runtime_error);
 	}
 }

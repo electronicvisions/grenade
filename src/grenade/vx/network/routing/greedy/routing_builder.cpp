@@ -587,7 +587,8 @@ void RoutingBuilder::apply_source_labels(
 					for (auto const& [compartment, atomic_neurons] :
 					     LogicalNeuronOnDLS(
 					         locally_placed_neuron->shape,
-					         anchors.at(partitioned_vertex_descriptor).at(i))
+					         std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+					             anchors.at(partitioned_vertex_descriptor).at(i)))
 					         .get_placed_compartments()) {
 						for (size_t an = 0; an < atomic_neurons.size(); ++an) {
 							local_labels.at(i)[compartment].resize(atomic_neurons.size());
@@ -734,7 +735,9 @@ void RoutingBuilder::apply_source_labels(
 		        .get_cell());
 		halco::hicann_dls::vx::v3::SpikeLabel label;
 		label.set_neuron_event_output(
-		    LogicalNeuronOnDLS(neuron.shape, anchors.at(descriptor).at(index))
+		    LogicalNeuronOnDLS(
+		        neuron.shape, std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+		                          anchors.at(descriptor).at(index)))
 		        .get_placed_compartments()
 		        .at(compartment)
 		        .at(neuron_on_compartment)
@@ -1165,6 +1168,7 @@ void RoutingBuilder::apply_crossbar_nodes_from_l2_to_l2(Result& result) const
 
 RoutingBuilder::Result RoutingBuilder::route(
     grenade::common::LinkedTopology const& topology,
+    common::ChipOnConnection const& chip,
     std::vector<grenade::common::VertexOnTopology> const& partitioned_vertex_descriptors,
     ConnectionRoutingResult const& connection_routing_result,
     std::optional<GreedyRouter::Options> const& options) const
@@ -1179,7 +1183,7 @@ RoutingBuilder::Result RoutingBuilder::route(
 	Result result;
 	result.connection_routing_result = connection_routing_result;
 	RoutingConstraints const constraints(
-	    topology, partitioned_vertex_descriptors, result.connection_routing_result);
+	    topology, chip, partitioned_vertex_descriptors, result.connection_routing_result);
 	auto padi_bus_constraints = constraints.get_padi_bus_constraints();
 
 	// route internal crossbar nodes between neurons

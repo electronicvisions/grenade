@@ -31,9 +31,11 @@ using namespace halco::hicann_dls::vx::v3;
 
 RoutingConstraints::RoutingConstraints(
     grenade::common::LinkedTopology const& topology,
+    grenade::vx::common::ChipOnConnection const& chip,
     std::vector<grenade::common::VertexOnTopology> const& partitioned_vertex_descriptors,
     ConnectionRoutingResult const& connection_routing_result) :
     m_topology(topology),
+    m_chip(chip),
     m_partitioned_vertex_descriptors(partitioned_vertex_descriptors),
     m_connection_routing_result(connection_routing_result)
 {
@@ -395,10 +397,21 @@ std::vector<RoutingConstraints::InternalConnection> RoutingConstraints::get_inte
 								         .at(i)
 								         .atomic_neurons_on_target_compartment.at(
 								             neuron_post_receptor)) {
+									auto const& source_anchor = anchors.at(source_vertex_descriptor)
+									                                .at(global_neuron_pre_index);
+									if (std::get<grenade::vx::common::ChipOnConnection>(
+									        source_anchor) != m_chip) {
+										continue;
+									}
+
+									auto const& target_anchor = anchors.at(target_vertex_descriptor)
+									                                .at(global_neuron_post_index);
+
 									ret.push_back(
 									    {halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
-									         neuron_pre->shape, anchors.at(source_vertex_descriptor)
-									                                .at(global_neuron_pre_index))
+									         neuron_pre->shape,
+									         std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+									             source_anchor))
 									         .get_placed_compartments()
 									         .at(halco::hicann_dls::vx::v3::
 									                 CompartmentOnLogicalNeuron(
@@ -412,8 +425,8 @@ std::vector<RoutingConstraints::InternalConnection> RoutingConstraints::get_inte
 									              neuron_pre_compartment_dimension))},
 									     halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
 									         neuron_post->shape,
-									         anchors.at(target_vertex_descriptor)
-									             .at(global_neuron_post_index))
+									         std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+									             target_anchor))
 									         .get_placed_compartments()
 									         .at(halco::hicann_dls::vx::v3::
 									                 CompartmentOnLogicalNeuron(
@@ -778,12 +791,16 @@ RoutingConstraints::get_background_connections() const
 								         .at(i)
 								         .atomic_neurons_on_target_compartment.at(
 								             neuron_post_receptor)) {
+									auto const& target_anchor = anchors.at(target_vertex_descriptor)
+									                                .at(global_neuron_post_index);
+
 									ret.push_back(
 									    {population_pre_locations.at(
 									         halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
 									             neuron_post->shape,
-									             anchors.at(target_vertex_descriptor)
-									                 .at(global_neuron_post_index))
+									             std::get<
+									                 halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+									                 target_anchor))
 									             .get_placed_compartments()
 									             .at(halco::hicann_dls::vx::v3::
 									                     CompartmentOnLogicalNeuron(
@@ -796,8 +813,8 @@ RoutingConstraints::get_background_connections() const
 									      halco::hicann_dls::vx::v3::CompartmentOnLogicalNeuron()},
 									     halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
 									         neuron_post->shape,
-									         anchors.at(target_vertex_descriptor)
-									             .at(global_neuron_post_index))
+									         std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+									             target_anchor))
 									         .get_placed_compartments()
 									         .at(halco::hicann_dls::vx::v3::
 									                 CompartmentOnLogicalNeuron(
@@ -1127,14 +1144,17 @@ std::vector<RoutingConstraints::ExternalConnection> RoutingConstraints::get_exte
 								         .at(i)
 								         .atomic_neurons_on_target_compartment.at(
 								             neuron_post_receptor)) {
+									auto const& target_anchor = anchors.at(target_vertex_descriptor)
+									                                .at(global_neuron_post_index);
+
 									ret.push_back(
 									    {{m_topology.get_reference().source(in_edge_descriptor),
 									      global_neuron_pre_index,
 									      halco::hicann_dls::vx::v3::CompartmentOnLogicalNeuron()},
 									     halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
 									         neuron_post->shape,
-									         anchors.at(target_vertex_descriptor)
-									             .at(global_neuron_post_index))
+									         std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+									             target_anchor))
 									         .get_placed_compartments()
 									         .at(halco::hicann_dls::vx::v3::
 									                 CompartmentOnLogicalNeuron(
@@ -1376,13 +1396,16 @@ RoutingConstraints::get_neurons_on_event_output() const
 						    locally_placed_neuron->compartments.at(compartment_on_neuron)
 						        .spike_master;
 						assert(spike_master);
-						neurons.insert(
-						    LogicalNeuronOnDLS(
-						        locally_placed_neuron->shape,
-						        anchors.at(source_vertex_descriptor).at(cell_on_population))
-						        .get_placed_compartments()
-						        .at(CompartmentOnLogicalNeuron(compartment_on_neuron))
-						        .at(spike_master->atomic_neuron_on_compartment));
+						auto const& source_anchor =
+						    anchors.at(source_vertex_descriptor).at(cell_on_population);
+
+						neurons.insert(LogicalNeuronOnDLS(
+						                   locally_placed_neuron->shape,
+						                   std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+						                       source_anchor))
+						                   .get_placed_compartments()
+						                   .at(CompartmentOnLogicalNeuron(compartment_on_neuron))
+						                   .at(spike_master->atomic_neuron_on_compartment));
 					}
 				}
 			}
@@ -1444,13 +1467,16 @@ RoutingConstraints::get_neurons_on_event_output() const
 						    locally_placed_neuron->compartments.at(compartment_on_neuron)
 						        .spike_master;
 						assert(spike_master);
-						neurons.insert(
-						    LogicalNeuronOnDLS(
-						        locally_placed_neuron->shape,
-						        anchors.at(partitioned_vertex_descriptor).at(cell_on_population))
-						        .get_placed_compartments()
-						        .at(CompartmentOnLogicalNeuron(compartment_on_neuron))
-						        .at(spike_master->atomic_neuron_on_compartment));
+						auto const& target_anchor =
+						    anchors.at(partitioned_vertex_descriptor).at(cell_on_population);
+
+						neurons.insert(LogicalNeuronOnDLS(
+						                   locally_placed_neuron->shape,
+						                   std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+						                       target_anchor))
+						                   .get_placed_compartments()
+						                   .at(CompartmentOnLogicalNeuron(compartment_on_neuron))
+						                   .at(spike_master->atomic_neuron_on_compartment));
 					}
 				}
 			}
@@ -1627,12 +1653,15 @@ halco::common::
 
 std::map<
     grenade::common::VertexOnTopology,
-    std::vector<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>>
+    std::vector<std::tuple<
+        grenade::vx::common::ChipOnConnection,
+        halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>>>
 RoutingConstraints::get_anchors() const
 {
 	std::map<
 	    grenade::common::VertexOnTopology,
-	    std::vector<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>>
+	    std::vector<std::tuple<
+	        grenade::vx::common::ChipOnConnection, halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>>>
 	    ret;
 	for (auto const& inter_graph_hyper_edge_descriptor : m_topology.inter_graph_hyper_edges()) {
 		if (auto const& locally_placed_mapping =
@@ -1649,7 +1678,7 @@ RoutingConstraints::get_anchors() const
 			        .size());
 			for (auto const& [cell_on_population, la] : locally_placed_mapping->anchors) {
 				auto const& [chip, _, local_anchor] = la;
-				local_anchors.push_back(local_anchor);
+				local_anchors.push_back({chip, local_anchor});
 			}
 		}
 	}
@@ -1688,14 +1717,17 @@ RoutingConstraints::get_internal_sources() const
 					     locally_placed_neuron->compartments) {
 						auto const& spike_master = compartment.spike_master;
 						if (spike_master) {
+							auto const& local_anchor =
+							    anchors.at(partitioned_vertex_descriptor).at(cell_on_population);
+
 							ret.emplace(
 							    std::make_tuple(
 							        partitioned_vertex_descriptor, cell_on_population,
 							        CompartmentOnLogicalNeuron(compartment_on_neuron)),
 							    LogicalNeuronOnDLS(
 							        locally_placed_neuron->shape,
-							        anchors.at(partitioned_vertex_descriptor)
-							            .at(cell_on_population))
+							        std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+							            local_anchor))
 							        .get_placed_compartments()
 							        .at(CompartmentOnLogicalNeuron(compartment_on_neuron))
 							        .at(spike_master->atomic_neuron_on_compartment));
