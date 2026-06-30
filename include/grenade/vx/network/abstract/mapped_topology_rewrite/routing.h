@@ -1,6 +1,7 @@
 #pragma once
 #include "grenade/common/topology_rewrite.h"
 #include "grenade/vx/genpybind.h"
+#include "grenade/vx/network/routing/inter_chip_router.h"
 #include "grenade/vx/network/routing_result.h"
 #include "hate/visibility.h"
 
@@ -15,6 +16,7 @@ namespace abstract GENPYBIND_TAG_GRENADE_VX_NETWORK_ABSTRACT {
 struct SYMBOL_VISIBLE GENPYBIND(visible) RoutingRewrite : public grenade::common::TopologyRewrite
 {
 	RoutingResult routing_result;
+	routing::InterChipRouter::Result inter_chip_routing_result;
 
 	/**
 	 * Construct topology rewrite operation targeting given topology.
@@ -22,7 +24,9 @@ struct SYMBOL_VISIBLE GENPYBIND(visible) RoutingRewrite : public grenade::common
 	 * @param topology Linked topology
 	 */
 	RoutingRewrite(
-	    RoutingResult routing_results, std::shared_ptr<grenade::common::LinkedTopology> topology);
+	    RoutingResult routing_results,
+	    routing::InterChipRouter::Result inter_chip_routing_result,
+	    std::shared_ptr<grenade::common::LinkedTopology> topology);
 
 	virtual void operator()() const override;
 };

@@ -48,6 +48,7 @@
 #include "grenade/vx/signal_flow/vertex/crossbar_l2_input.h"
 #include "grenade/vx/signal_flow/vertex/crossbar_l2_output.h"
 #include "grenade/vx/signal_flow/vertex/crossbar_node.h"
+#include "grenade/vx/signal_flow/vertex/inter_chip_router.h"
 #include "grenade/vx/signal_flow/vertex/madc_readout.h"
 #include "grenade/vx/signal_flow/vertex/neuron_view.h"
 #include "grenade/vx/signal_flow/vertex/pad_readout.h"
@@ -64,8 +65,12 @@
 namespace grenade::vx::network::abstract {
 
 RoutingRewrite::RoutingRewrite(
-    RoutingResult routing_result, std::shared_ptr<grenade::common::LinkedTopology> topology) :
-    TopologyRewrite(std::move(topology)), routing_result(std::move(routing_result))
+    RoutingResult routing_result,
+    routing::InterChipRouter::Result inter_chip_routing_result,
+    std::shared_ptr<grenade::common::LinkedTopology> topology) :
+    TopologyRewrite(std::move(topology)),
+    routing_result(std::move(routing_result)),
+    inter_chip_routing_result(std::move(inter_chip_routing_result))
 {
 }
 

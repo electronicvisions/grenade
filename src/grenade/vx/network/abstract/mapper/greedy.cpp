@@ -41,6 +41,7 @@
 #include "grenade/vx/network/connectum.h"
 #include "grenade/vx/network/exception.h"
 #include "grenade/vx/network/routing/greedy_router.h"
+#include "grenade/vx/network/routing/inter_chip_router.h"
 #include "halco/hicann-dls/vx/v3/background.h"
 #include "halco/hicann-dls/vx/v3/neuron.h"
 #include "halco/hicann-dls/vx/v3/padi.h"
@@ -284,8 +285,12 @@ grenade::common::LinkedTopology GreedyMapper::operator()(
 	auto routing_result = (*m_router)(*mapped_topology);
 	LOG4CXX_TRACE(m_logger, "Routed network in " << network_routing_timer.print() << ".");
 
+	auto inter_chip_routing_result =
+	    grenade::vx::network::routing::InterChipRouter()(routing_result, mapped_topology);
+
 	hate::Timer network_graph_timer;
-	RoutingRewrite routing_rewrite(std::move(routing_result), mapped_topology);
+	RoutingRewrite routing_rewrite(
+	    std::move(routing_result), std::move(inter_chip_routing_result), mapped_topology);
 	routing_rewrite();
 	LOG4CXX_TRACE(
 	    m_logger, "Constructed mapped topology in " << network_graph_timer.print() << ".");
