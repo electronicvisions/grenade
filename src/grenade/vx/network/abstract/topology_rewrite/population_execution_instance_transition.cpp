@@ -252,7 +252,8 @@ void PopulationExecutionInstanceTransitionRewrite::operator()() const
 							    Edge(
 							        out_edge->get_channels_on_source(),
 							        *out_edge_cell_channels_on_source->cartesian_product(
-							            CuboidMultiIndexSequence({1})),
+							            CuboidMultiIndexSequence(
+							                {1}, {CompartmentOnNeuronDimensionUnit()})),
 							        0, 0));
 						} else {
 							get_topology().add_edge(
@@ -260,7 +261,8 @@ void PopulationExecutionInstanceTransitionRewrite::operator()() const
 							    Edge(
 							        out_edge->get_channels_on_source(),
 							        *out_edge_cell_channels_on_source->cartesian_product(
-							            CuboidMultiIndexSequence({1})),
+							            CuboidMultiIndexSequence(
+							                {1}, {CompartmentOnNeuronDimensionUnit()})),
 							        0, 0));
 						}
 

@@ -175,9 +175,10 @@ std::vector<grenade::common::Vertex::Port> ExternalSourceNeuron::get_input_ports
 {
 	return {grenade::common::Vertex::Port(
 	    Spike(), grenade::common::Vertex::Port::SumOrSplitSupport::no,
-	    grenade::common::Vertex::Port::ExecutionInstanceTransitionConstraint::required,
+	    grenade::common::Vertex::Port::ExecutionInstanceTransitionConstraint::supported,
 	    grenade::common::Vertex::Port::RequiresOrGeneratesData::yes,
-	    grenade::common::ListMultiIndexSequence({grenade::common::MultiIndex({0})}))};
+	    grenade::common::CuboidMultiIndexSequence(
+	        {1}, {grenade::common::CompartmentOnNeuronDimensionUnit()}))};
 }
 
 std::vector<grenade::common::Vertex::Port> ExternalSourceNeuron::get_output_ports() const
