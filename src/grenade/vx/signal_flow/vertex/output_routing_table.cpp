@@ -84,7 +84,7 @@ std::vector<grenade::common::Vertex::Port> OutputRoutingTable::get_input_ports()
 	        VertexPortType(ConnectionType::TimedSpikeFromChipSequence),
 	        grenade::common::Vertex::Port::SumOrSplitSupport::no,
 	        grenade::common::Vertex::Port::ExecutionInstanceTransitionConstraint::not_supported,
-	        grenade::common::Vertex::Port::RequiresOrGeneratesData::yes,
+	        grenade::common::Vertex::Port::RequiresOrGeneratesData::no,
 	        grenade::common::ListMultiIndexSequence({grenade::common::MultiIndex({0})})),
 	    grenade::common::Vertex::Port(
 	        ParameterizationPortType(), grenade::common::Vertex::Port::SumOrSplitSupport::no,
@@ -98,7 +98,7 @@ std::vector<grenade::common::Vertex::Port> OutputRoutingTable::get_output_ports(
 	    VertexPortType(ConnectionType::TimedSpikeFromChipSequence),
 	    grenade::common::Vertex::Port::SumOrSplitSupport::no,
 	    grenade::common::Vertex::Port::ExecutionInstanceTransitionConstraint::supported,
-	    grenade::common::Vertex::Port::RequiresOrGeneratesData::yes,
+	    grenade::common::Vertex::Port::RequiresOrGeneratesData::no,
 	    grenade::common::ListMultiIndexSequence({grenade::common::MultiIndex({0})}))};
 }
 
