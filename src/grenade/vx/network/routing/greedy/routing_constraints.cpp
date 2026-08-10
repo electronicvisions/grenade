@@ -1648,7 +1648,7 @@ RoutingConstraints::get_anchors() const
 			        .get_shape()
 			        .size());
 			for (auto const& [cell_on_population, la] : locally_placed_mapping->anchors) {
-				auto const& [_, local_anchor] = la;
+				auto const& [chip, _, local_anchor] = la;
 				local_anchors.push_back(local_anchor);
 			}
 		}

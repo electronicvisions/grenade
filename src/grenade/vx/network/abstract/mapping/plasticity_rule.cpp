@@ -338,7 +338,7 @@ PlasticityRuleMapping::map_output_data(
 							halco::hicann_dls::vx::v3::LogicalNeuronOnDLS logical_neuron_on_dls(
 							    dynamic_cast<LocallyPlacedNeuron const&>(population->get_cell())
 							        .shape,
-							    anchor.second);
+							    std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(anchor));
 							for (auto const& [compartment_on_neuron, atomic_neurons] :
 							     logical_neuron_on_dls.get_placed_compartments()) {
 								for (auto const& atomic_neuron : atomic_neurons) {

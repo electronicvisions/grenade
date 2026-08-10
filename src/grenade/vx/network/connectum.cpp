@@ -277,7 +277,8 @@ std::vector<ConnectumConnection> generate_connectum_from_hardware_network(
 				}
 				for (auto const& [index_pre, anchor] : mapping->anchors) {
 					halco::hicann_dls::vx::v3::LogicalNeuronOnDLS logical_neuron(
-					    neuron.shape, anchor.second);
+					    neuron.shape,
+					    std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(anchor));
 					for (auto const& [compartment_on_neuron, atomic_neurons] :
 					     logical_neuron.get_placed_compartments()) {
 						if (neuron.compartments

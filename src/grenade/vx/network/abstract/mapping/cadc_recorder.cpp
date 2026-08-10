@@ -177,14 +177,14 @@ CADCRecorderMapping::map_output_data(
 			auto const atomic_neuron_on_compartment =
 			    in_edge_channel.value.at(atomic_neuron_on_compartment_dimension);
 
-			auto const atomic_neuron =
-			    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
-			        internal_source_neuron.shape, population_inter_topology_hyper_edge.anchors
-			                                          .at(neuron_indices.at(neuron_on_population))
-			                                          .second)
-			        .get_placed_compartments()
-			        .at(compartment_on_neuron)
-			        .at(atomic_neuron_on_compartment);
+			auto const atomic_neuron = halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
+			                               internal_source_neuron.shape,
+			                               std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+			                                   population_inter_topology_hyper_edge.anchors.at(
+			                                       neuron_indices.at(neuron_on_population))))
+			                               .get_placed_compartments()
+			                               .at(compartment_on_neuron)
+			                               .at(atomic_neuron_on_compartment);
 			atomic_neurons.push_back(atomic_neuron);
 
 			auto const& mapped_neuron_view_descriptor = mapped_neuron_views.at(

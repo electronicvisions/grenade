@@ -76,11 +76,14 @@ UncalibratedNeuronMapping::map_input_data(
 
 	for (size_t neuron_index = 0; auto const& [neuron_on_model, anchors_on_mapped] : anchors) {
 		auto const& model_config = model_neuron_parameterization.configs.at(neuron_index);
-		auto const& anchor = anchors_on_mapped.second;
+		auto const& anchor =
+		    std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(anchors_on_mapped);
 		auto const atomic_neurons_on_model =
 		    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(model_neuron.shape, anchor)
 		        .get_placed_compartments();
-		for (auto const& [hemisphere, mapped_vertex_index] : anchors_on_mapped.first) {
+		for (auto const& [hemisphere, mapped_vertex_index] :
+		     std::get<std::map<halco::hicann_dls::vx::v3::HemisphereOnDLS, size_t>>(
+		         anchors_on_mapped)) {
 			auto const& mapped_vertex = dynamic_cast<signal_flow::vertex::NeuronView const&>(
 			    topology.get(linked_vertex_descriptors.at(mapped_vertex_index)));
 			for (auto const& [compartment_on_neuron, atomic_neurons] : atomic_neurons_on_model) {

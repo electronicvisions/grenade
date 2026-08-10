@@ -69,7 +69,8 @@ void FixtureCalibration::operator()(
 					calibrated_ptr->configs.push_back({});
 					halco::hicann_dls::vx::v3::LogicalNeuronOnDLS logical_neuron_on_dls(
 					    reference_neuron.shape,
-					    calibrated_ptr->anchors.at(cell_on_population).second);
+					    std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(
+					        calibrated_ptr->anchors.at(cell_on_population)));
 					for (auto const& [compartment_on_neuron, atomic_neurons] :
 					     logical_neuron_on_dls.get_placed_compartments()) {
 						for (size_t an = 0; an < atomic_neurons.size(); ++an) {

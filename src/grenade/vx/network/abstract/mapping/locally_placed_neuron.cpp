@@ -85,8 +85,9 @@ std::ostream& LocallyPlacedNeuronMapping::print(std::ostream& os) const
 	ios << "anchors:\n";
 	ios << hate::Indentation("\t\t");
 	for (auto const& [cell_on_population, a] : anchors) {
-		auto const& [linked_indices, anchor] = a;
+		auto const& [chip, linked_indices, anchor] = a;
 		ios << "cell_on_population " << cell_on_population << " (";
+		ios << "chip: " << chip << ", ";
 		std::vector<std::string> linked_indices_str;
 		for (auto const& [hemisphere, linked_index] : linked_indices) {
 			std::stringstream ss;

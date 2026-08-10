@@ -1,5 +1,6 @@
 #pragma once
 #include "grenade/common/inter_topology_hyper_edge.h"
+#include "grenade/vx/common/chip_on_connection.h"
 #include "grenade/vx/genpybind.h"
 #include "halco/hicann-dls/vx/v3/chip.h"
 #include "hate/visibility.h"
@@ -18,10 +19,12 @@ struct SYMBOL_VISIBLE GENPYBIND(visible) LocallyPlacedNeuronMapping
 	typedef std::vector<
 	    std::vector<std::optional<lola::vx::v3::AtomicNeuron::EventRouting::Address>>>
 	    Labels;
-	// anchors per model neuron paired with mapped vertex indices
+	// Mapping of model neuron indices to chip on which neuron is placed, mapped vertex indices and
+	// anchor
 	typedef std::map<
 	    size_t,
-	    std::pair<
+	    std::tuple<
+	        grenade::vx::common::ChipOnConnection,
 	        std::map<halco::hicann_dls::vx::v3::HemisphereOnDLS, size_t>,
 	        halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>>
 	    Anchors;

@@ -95,7 +95,9 @@ void JITCalibration::operator()(
 			    *mapped_execution_instance_on_executors.begin();
 			for (auto const& [cell_on_population, anchor] : calibrated_ptr->anchors) {
 				std::optional<common::ChipOnConnection> chip_on_connection;
-				for (auto const& [_, mapped_vertex_index] : anchor.first) {
+				for (auto const& [_, mapped_vertex_index] :
+				     std::get<std::map<halco::hicann_dls::vx::v3::HemisphereOnDLS, size_t>>(
+				         anchor)) {
 					auto const& local_chip_on_connection =
 					    mapped_vertices.at(mapped_vertex_index).get().chip_on_connection;
 					if (chip_on_connection &&
@@ -105,9 +107,11 @@ void JITCalibration::operator()(
 					}
 					chip_on_connection = local_chip_on_connection;
 				}
-				auto logical_neuron_compartments = halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
-				                                       calibrated_neuron.shape, anchor.second)
-				                                       .get_placed_compartments();
+				auto logical_neuron_compartments =
+				    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
+				        calibrated_neuron.shape,
+				        std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(anchor))
+				        .get_placed_compartments();
 				for (auto const& [compartment_on_neuron, atomic_neurons] :
 				     logical_neuron_compartments) {
 					auto const& local_calibration_targets =
@@ -436,9 +440,11 @@ void JITCalibration::operator()(
 			auto const& execution_instance_on_executor =
 			    *mapped_execution_instance_on_executors.begin();
 			for (auto const& [cell_on_population, anchor] : calibrated_ptr->anchors) {
-				auto logical_neuron_compartments = halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
-				                                       calibrated_neuron.shape, anchor.second)
-				                                       .get_placed_compartments();
+				auto logical_neuron_compartments =
+				    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
+				        calibrated_neuron.shape,
+				        std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(anchor))
+				        .get_placed_compartments();
 				for (auto const& [compartment_on_neuron, atomic_neurons] :
 				     logical_neuron_compartments) {
 					auto const& local_calibration_targets =
@@ -448,7 +454,9 @@ void JITCalibration::operator()(
 					    parameter_space.membrane_capacitance.at(cell_on_population)
 					        .at(CompartmentOnNeuron(compartment_on_neuron.value()));
 					std::optional<common::ChipOnConnection> chip_on_connection;
-					for (auto const& [_, mapped_vertex_index] : anchor.first) {
+					for (auto const& [_, mapped_vertex_index] :
+					     std::get<std::map<halco::hicann_dls::vx::v3::HemisphereOnDLS, size_t>>(
+					         anchor)) {
 						auto const& local_chip_on_connection =
 						    mapped_vertices.at(mapped_vertex_index).get().chip_on_connection;
 						if (chip_on_connection &&

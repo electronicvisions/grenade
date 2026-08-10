@@ -252,10 +252,11 @@ void RoutingRewrite::operator()() const
 				for (size_t neuron_index = 0;
 				     auto const& [n, neuron_anchor] : locally_placed_neuron_mapping->anchors) {
 					locally_placed_neuron_anchors[partitioned_vertex_descriptor].push_back(
-					    neuron_anchor.second);
+					    std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(neuron_anchor));
 					auto const placed_compartments =
 					    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(
-					        partitioned_locally_placed_neuron.shape, neuron_anchor.second)
+					        partitioned_locally_placed_neuron.shape,
+					        std::get<halco::hicann_dls::vx::v3::AtomicNeuronOnDLS>(neuron_anchor))
 					        .get_placed_compartments();
 					for (auto const& [compartment, atomic_neurons] : placed_compartments) {
 						auto const& local_labels =

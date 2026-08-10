@@ -69,7 +69,7 @@ def get_locally_placed_neuron_coordinates(
                         continue
                     for element in section.get_shape().get_elements():
                         anchors[element.value[0]] = \
-                            section_mapping.anchors[element.value[0]][1]
+                            section_mapping.anchors[element.value[0]][2]
 
     coords = []
     for anchor in anchors:

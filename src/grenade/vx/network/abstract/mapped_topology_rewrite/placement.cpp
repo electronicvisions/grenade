@@ -188,7 +188,7 @@ void PlacementRewrite::operator()() const
 					        .get_shape();
 					for (auto const& index : vertex_section.get_elements()) {
 						anchors[index.value.at(0)] = {
-						    mapped_vertex_indices,
+						    chip, mapped_vertex_indices,
 						    chip_placement_result.neuron_anchors.at(vertex_descriptor)
 						        .at(index.value.at(0))};
 					}
