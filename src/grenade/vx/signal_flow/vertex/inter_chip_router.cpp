@@ -41,7 +41,7 @@ std::vector<grenade::common::Vertex::Port> InterChipRouter::get_input_ports() co
 	    VertexPortType(ConnectionType::TimedSpikeFromChipSequence),
 	    grenade::common::Vertex::Port::SumOrSplitSupport::yes,
 	    grenade::common::Vertex::Port::ExecutionInstanceTransitionConstraint::supported,
-	    grenade::common::Vertex::Port::RequiresOrGeneratesData::yes,
+	    grenade::common::Vertex::Port::RequiresOrGeneratesData::no,
 	    grenade::common::ListMultiIndexSequence({grenade::common::MultiIndex({0})}))};
 }
 std::vector<grenade::common::Vertex::Port> InterChipRouter::get_output_ports() const
@@ -50,7 +50,7 @@ std::vector<grenade::common::Vertex::Port> InterChipRouter::get_output_ports() c
 	    VertexPortType(ConnectionType::TimedSpikeToChipSequence),
 	    grenade::common::Vertex::Port::SumOrSplitSupport::yes,
 	    grenade::common::Vertex::Port::ExecutionInstanceTransitionConstraint::supported,
-	    grenade::common::Vertex::Port::RequiresOrGeneratesData::yes,
+	    grenade::common::Vertex::Port::RequiresOrGeneratesData::no,
 	    grenade::common::ListMultiIndexSequence({grenade::common::MultiIndex({0})}))};
 }
 
