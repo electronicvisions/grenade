@@ -49,9 +49,11 @@
 #include "grenade/vx/signal_flow/vertex/crossbar_l2_input.h"
 #include "grenade/vx/signal_flow/vertex/crossbar_l2_output.h"
 #include "grenade/vx/signal_flow/vertex/crossbar_node.h"
+#include "grenade/vx/signal_flow/vertex/input_routing_table.h"
 #include "grenade/vx/signal_flow/vertex/inter_chip_router.h"
 #include "grenade/vx/signal_flow/vertex/madc_readout.h"
 #include "grenade/vx/signal_flow/vertex/neuron_view.h"
+#include "grenade/vx/signal_flow/vertex/output_routing_table.h"
 #include "grenade/vx/signal_flow/vertex/pad_readout.h"
 #include "grenade/vx/signal_flow/vertex/padi_bus.h"
 #include "grenade/vx/signal_flow/vertex/plasticity_rule.h"
@@ -315,7 +317,9 @@ void RoutingRewrite::operator()() const
 		get_topology().set(inter_graph_hyper_edge_descriptor, std::move(*inter_graph_hyper_edge));
 	}
 
-	std::map<grenade::common::ExecutionInstanceOnExecutor, grenade::common::VertexOnTopology>
+	std::map<
+	    grenade::common::ExecutionInstanceOnExecutor,
+	    std::map<grenade::vx::common::ChipOnConnection, grenade::common::VertexOnTopology>>
 	    crossbar_l2_outputs;
 
 	std::map<
@@ -642,7 +646,7 @@ void RoutingRewrite::operator()() const
 						    get_topology().add_vertex(signal_flow::vertex::CrossbarL2Output(
 						        true, chip, partitioned_vertex.get_time_domain().value(),
 						        execution_instance));
-						crossbar_l2_outputs.emplace(execution_instance, *crossbar_l2_output);
+						crossbar_l2_outputs[execution_instance].emplace(chip, *crossbar_l2_output);
 					} else if (
 					    get_topology()
 					        .get(*crossbar_l2_output)
@@ -1060,7 +1064,7 @@ void RoutingRewrite::operator()() const
 											    spike_recorder->get_execution_instance_on_executor()
 											        .value();
 											auto const& crossbar_l2_output =
-											    crossbar_l2_outputs.at(execution_instance);
+											    crossbar_l2_outputs.at(execution_instance).at(chip);
 											std::optional<
 											    std::reference_wrapper<SpikeRecorderMapping const>>
 											    spike_recorder_mapping;
@@ -1183,6 +1187,11 @@ void RoutingRewrite::operator()() const
 											        grenade::common::CuboidMultiIndexSequence({1}),
 											        grenade::common::CuboidMultiIndexSequence(
 											            {1})));
+										} else {
+											throw std::runtime_error(
+											    "Delay cell population getting input from vertex "
+											    "other "
+											    "than spike recorder is not supported.");
 										}
 									}
 								} else if (auto const locally_placed_neuron =
@@ -1197,8 +1206,7 @@ void RoutingRewrite::operator()() const
 									continue;
 								} else {
 									throw std::runtime_error(
-									    "External source neuron population getting input "
-									    "from "
+									    "External source neuron population getting input from "
 									    "other population with unsupported cell type. ");
 								}
 							} else if (auto const spike_recorder =
@@ -1207,7 +1215,7 @@ void RoutingRewrite::operator()() const
 								auto const execution_instance =
 								    spike_recorder->get_execution_instance_on_executor().value();
 								auto const& crossbar_l2_output =
-								    crossbar_l2_outputs.at(execution_instance);
+								    crossbar_l2_outputs.at(execution_instance).at(chip);
 								std::optional<std::reference_wrapper<SpikeRecorderMapping const>>
 								    spike_recorder_mapping;
 								for (auto const inter_topology_hyper_edge :
@@ -1482,10 +1490,11 @@ void RoutingRewrite::operator()() const
 				}
 
 				if (crossbar_node_on_dls.toCrossbarOutputOnDLS().toCrossbarL2OutputOnDLS()) {
-					if (crossbar_l2_outputs.contains(execution_instance)) {
+					if (crossbar_l2_outputs.contains(execution_instance) &&
+					    crossbar_l2_outputs.at(execution_instance).contains(chip)) {
 						get_topology().add_edge(
 						    crossbar_node_vertex_descriptor,
-						    crossbar_l2_outputs.at(execution_instance),
+						    crossbar_l2_outputs.at(execution_instance).at(chip),
 						    grenade::common::Edge(
 						        grenade::common::CuboidMultiIndexSequence({1}),
 						        grenade::common::CuboidMultiIndexSequence({1})));
@@ -1676,6 +1685,104 @@ void RoutingRewrite::operator()() const
 
 	for (auto const& [_, time_domain] : m_time_domains) {
 		get_topology().inter_topology_time_domain_edges.emplace(time_domain, time_domain);
+	}
+
+
+	// Build inter chip routing vertices for all execution instances
+	for (auto& [execution_instance, partitioned_vertices_per_chip] :
+	     partitioned_vertices_per_chip_per_execution_instance) {
+		if (!inter_chip_routing_result.output.contains(execution_instance)) {
+			continue;
+		}
+		if (!crossbar_l2_outputs.contains(execution_instance)) {
+			throw std::logic_error(
+			    "No crossbar output vertex given, but required for inter chip routing.");
+		}
+
+		// Add inter chip router per execution instance
+		auto inter_chip_router = get_topology().add_vertex(signal_flow::vertex::InterChipRouter(
+		    m_time_domains.at(execution_instance), execution_instance));
+
+		// Build output routing vertices for all chips
+		for (auto& [chip, partitioned_vertices] : partitioned_vertices_per_chip) {
+			if (!inter_chip_routing_result.output.at(execution_instance).contains(chip)) {
+				continue;
+			}
+			if (!crossbar_l2_outputs.at(execution_instance).contains(chip)) {
+				throw std::logic_error(
+				    "No crossbar output vertex given, but required for inter chip routing.");
+			}
+
+			auto& crossbar_l2_output = crossbar_l2_outputs.at(execution_instance).at(chip);
+			auto time_domain = dynamic_cast<signal_flow::vertex::CrossbarL2Output const&>(
+			                       get_topology().get(crossbar_l2_output))
+			                       .get_time_domain()
+			                       .value();
+			auto output_routing_table = get_topology().add_vertex(
+			    signal_flow::vertex::OutputRoutingTable(chip, time_domain, execution_instance));
+
+			// Connect crossbar output and output routing table
+			get_topology().add_edge(
+			    crossbar_l2_output, output_routing_table,
+			    grenade::common::Edge(
+			        grenade::common::CuboidMultiIndexSequence({1}),
+			        grenade::common::CuboidMultiIndexSequence({1})));
+
+			// Connect output routing table and inter chip router
+			get_topology().add_edge(
+			    output_routing_table, inter_chip_router,
+			    grenade::common::Edge(
+			        grenade::common::CuboidMultiIndexSequence({1}),
+			        grenade::common::CuboidMultiIndexSequence({1})));
+
+			// Store paramterization of outputrouting table
+			get_topology().add_inter_graph_hyper_edge(
+			    {output_routing_table}, {},
+			    grenade::common::FixtureInterTopologyHyperEdge(
+			        1, signal_flow::vertex::OutputRoutingTable::Parameterization(
+			               inter_chip_routing_result.output.at(execution_instance).at(chip))));
+		}
+
+		// Build input routing vertices for all chips
+		for (auto& [chip, partitioned_vertices] : partitioned_vertices_per_chip) {
+			if (!inter_chip_routing_result.input.at(execution_instance).contains(chip)) {
+				continue;
+			}
+			if (!crossbar_l2_inputs.at(execution_instance).contains(chip)) {
+				throw std::logic_error(
+				    "No crossbar input vertex given, but required for inter chip routing.");
+			}
+
+
+			auto& crossbar_l2_input = crossbar_l2_inputs.at(execution_instance).at(chip);
+			auto time_domain = dynamic_cast<signal_flow::vertex::CrossbarL2Input const&>(
+			                       get_topology().get(crossbar_l2_input))
+			                       .get_time_domain()
+			                       .value();
+			auto input_routing_table = get_topology().add_vertex(
+			    signal_flow::vertex::InputRoutingTable(chip, time_domain, execution_instance));
+
+			// Connect input routing table and inter chip router
+			get_topology().add_edge(
+			    inter_chip_router, input_routing_table,
+			    grenade::common::Edge(
+			        grenade::common::CuboidMultiIndexSequence({1}),
+			        grenade::common::CuboidMultiIndexSequence({1})));
+
+			// Connect crossbar input and input routing table
+			get_topology().add_edge(
+			    input_routing_table, crossbar_l2_input,
+			    grenade::common::Edge(
+			        grenade::common::CuboidMultiIndexSequence({1}),
+			        grenade::common::CuboidMultiIndexSequence({1})));
+
+			// Store paramterization of input routing table
+			get_topology().add_inter_graph_hyper_edge(
+			    {input_routing_table}, {},
+			    grenade::common::FixtureInterTopologyHyperEdge(
+			        1, signal_flow::vertex::InputRoutingTable::Parameterization(
+			               inter_chip_routing_result.input.at(execution_instance).at(chip))));
+		}
 	}
 }
 
