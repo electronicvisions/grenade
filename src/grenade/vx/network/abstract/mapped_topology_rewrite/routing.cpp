@@ -249,7 +249,8 @@ void RoutingRewrite::operator()() const
 				                                 [mapped_vertex.row] = mapped_vertex_descriptor;
 				// TODO: could be easier if routing result is stored directly per partitioned
 				// vertex, possible since the links are in the graph
-				for (auto const& [n, neuron_anchor] : locally_placed_neuron_mapping->anchors) {
+				for (size_t neuron_index = 0;
+				     auto const& [n, neuron_anchor] : locally_placed_neuron_mapping->anchors) {
 					locally_placed_neuron_anchors[partitioned_vertex_descriptor].push_back(
 					    neuron_anchor.second);
 					auto const placed_compartments =
@@ -262,7 +263,7 @@ void RoutingRewrite::operator()() const
 						        .at(partitioned_vertex.get_execution_instance_on_executor().value())
 						        .at(grenade::vx::common::ChipOnConnection())
 						        .internal_neuron_labels.at(partitioned_vertex_descriptor)
-						        .at(n)
+						        .at(neuron_index)
 						        .at(compartment);
 						for (size_t an = 0; auto const& atomic_neuron : atomic_neurons) {
 							if (atomic_neuron.toNeuronRowOnDLS() == mapped_vertex.row) {
@@ -272,6 +273,7 @@ void RoutingRewrite::operator()() const
 							an++;
 						}
 					}
+					neuron_index++;
 				}
 				i++;
 			}

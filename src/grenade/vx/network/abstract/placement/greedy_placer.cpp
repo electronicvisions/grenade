@@ -165,8 +165,12 @@ PlacementResult GreedyPlacer::operator()(
 						throw std::runtime_error(
 						    "Placement unsuccessful. No chip found where population fits onto.");
 					}
+					std::vector<size_t> neuron_indices;
+					for (auto const& neuron : population_shape.get_elements()) {
+						neuron_indices.push_back(neuron.value.at(0));
+					}
 
-					for (size_t i = 0; i < population_shape.size(); ++i) {
+					for (auto const& i : neuron_indices) {
 						bool placed = false;
 						auto& available_neuron_circuits =
 						    available_neuron_circuits_per_chip.at(suitable_chip.value());
@@ -217,7 +221,12 @@ PlacementResult GreedyPlacer::operator()(
 				}
 				// Split population on multiple chips
 				else {
-					for (size_t i = 0; i < population_shape.size(); ++i) {
+					std::vector<size_t> neuron_indices;
+					for (auto const& neuron : population_shape.get_elements()) {
+						neuron_indices.push_back(neuron.value.at(0));
+					}
+
+					for (auto const& i : neuron_indices) {
 						bool placed = false;
 
 						auto chip_available_neuron_circuits =

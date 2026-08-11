@@ -1641,7 +1641,7 @@ RoutingConstraints::get_anchors() const
 		    locally_placed_mapping) {
 			auto& local_anchors =
 			    ret[m_topology.references(inter_graph_hyper_edge_descriptor).at(0)];
-			local_anchors.resize(
+			local_anchors.reserve(
 			    dynamic_cast<grenade::common::Population const&>(
 			        m_topology.get_reference().get(
 			            m_topology.references(inter_graph_hyper_edge_descriptor).at(0)))
@@ -1649,7 +1649,7 @@ RoutingConstraints::get_anchors() const
 			        .size());
 			for (auto const& [cell_on_population, la] : locally_placed_mapping->anchors) {
 				auto const& [_, local_anchor] = la;
-				local_anchors.at(cell_on_population) = local_anchor;
+				local_anchors.push_back(local_anchor);
 			}
 		}
 	}

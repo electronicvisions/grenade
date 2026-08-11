@@ -186,15 +186,11 @@ void PlacementRewrite::operator()() const
 					    dynamic_cast<grenade::common::Population const&>(
 					        get_topology().get_reference().get(vertex_descriptor))
 					        .get_shape();
-					auto const vertex_index_sequence =
-					    grenade::common::CuboidMultiIndexSequence({population.size()})
-					        .related_sequence_subset_restriction(
-					            population.get_shape(), vertex_section);
-					for (size_t i = 0; auto const& index : vertex_index_sequence->get_elements()) {
+					for (auto const& index : vertex_section.get_elements()) {
 						anchors[index.value.at(0)] = {
 						    mapped_vertex_indices,
-						    chip_placement_result.neuron_anchors.at(vertex_descriptor).at(i)};
-						i++;
+						    chip_placement_result.neuron_anchors.at(vertex_descriptor)
+						        .at(index.value.at(0))};
 					}
 
 					if (auto const uncalibrated_neuron =

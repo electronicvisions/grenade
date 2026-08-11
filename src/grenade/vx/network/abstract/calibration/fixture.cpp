@@ -60,8 +60,12 @@ void FixtureCalibration::operator()(
 					throw std::invalid_argument(ss.str());
 				}
 				auto const& local_calibration_result = chips.at(execution_instance_on_executor);
-				for (size_t cell_on_population = 0; cell_on_population < reference_vertex.size();
-				     ++cell_on_population) {
+				std::vector<size_t> neuron_indices;
+				// TODO: assumes one-dimensional shape
+				for (auto const& neuron : reference_vertex.get_shape().get_elements()) {
+					neuron_indices.push_back(neuron.value.at(0));
+				}
+				for (auto const& cell_on_population : neuron_indices) {
 					calibrated_ptr->configs.push_back({});
 					halco::hicann_dls::vx::v3::LogicalNeuronOnDLS logical_neuron_on_dls(
 					    reference_neuron.shape,
@@ -70,8 +74,7 @@ void FixtureCalibration::operator()(
 					     logical_neuron_on_dls.get_placed_compartments()) {
 						for (size_t an = 0; an < atomic_neurons.size(); ++an) {
 							calibrated_ptr->configs
-							    .at(cell_on_population)[grenade::common::CompartmentOnNeuron(
-							        compartment_on_neuron)]
+							    .back()[grenade::common::CompartmentOnNeuron(compartment_on_neuron)]
 							    .push_back(
 							        local_calibration_result.at(chip_on_connection)
 							            .neuron_block.atomic_neurons.at(atomic_neurons.at(an)));

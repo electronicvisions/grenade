@@ -74,8 +74,8 @@ UncalibratedNeuronMapping::map_input_data(
 		++i;
 	}
 
-	for (auto const& [neuron_on_model, anchors_on_mapped] : anchors) {
-		auto const& model_config = model_neuron_parameterization.configs.at(neuron_on_model);
+	for (size_t neuron_index = 0; auto const& [neuron_on_model, anchors_on_mapped] : anchors) {
+		auto const& model_config = model_neuron_parameterization.configs.at(neuron_index);
 		auto const& anchor = anchors_on_mapped.second;
 		auto const atomic_neurons_on_model =
 		    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(model_neuron.shape, anchor)
@@ -116,6 +116,7 @@ UncalibratedNeuronMapping::map_input_data(
 				}
 			}
 		}
+		neuron_index++;
 	}
 
 	std::vector<std::vector<std::unique_ptr<grenade::common::PortData>>> mapped_parameterizations;

@@ -84,7 +84,7 @@ CalibratedNeuronMapping::map_input_data(
 		mapped_configs.at(i).resize(mapped_vertex.get_columns().size());
 	}
 
-	for (auto const& [neuron_on_model, anchors_on_mapped] : anchors) {
+	for (size_t neuron_index = 0; auto const& [_, anchors_on_mapped] : anchors) {
 		auto const& anchor = anchors_on_mapped.second;
 		auto const atomic_neurons_on_model =
 		    halco::hicann_dls::vx::v3::LogicalNeuronOnDLS(partitioned_neuron.shape, anchor)
@@ -94,7 +94,7 @@ CalibratedNeuronMapping::map_input_data(
 			    topology.get(linked_vertex_descriptors.at(mapped_vertex_index)));
 			for (auto const& [compartment_on_neuron, atomic_neurons] : atomic_neurons_on_model) {
 				auto const& compartment_readout_sources =
-				    readout_sources.at(neuron_on_model)
+				    readout_sources.at(neuron_index)
 				        .at(grenade::common::CompartmentOnNeuron(compartment_on_neuron));
 				if (compartment_readout_sources.size() != atomic_neurons.size()) {
 					std::stringstream ss;
@@ -116,7 +116,7 @@ CalibratedNeuronMapping::map_input_data(
 						assert(column_index < mapped_vertex.get_columns().size());
 
 						mapped_configs.at(mapped_vertex_index).at(column_index) = {
-						    configs.at(neuron_on_model)
+						    configs.at(neuron_index)
 						        .at(grenade::common::CompartmentOnNeuron(compartment_on_neuron))
 						        .at(i),
 						    false};
@@ -144,6 +144,7 @@ CalibratedNeuronMapping::map_input_data(
 				}
 			}
 		}
+		neuron_index++;
 	}
 
 	std::vector<std::vector<std::unique_ptr<grenade::common::PortData>>> mapped_parameterizations;

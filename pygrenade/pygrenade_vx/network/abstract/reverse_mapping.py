@@ -58,10 +58,9 @@ def get_locally_placed_neuron_coordinates(
                         _pygrenade_vx_network_abstract
                         .LocallyPlacedNeuronMapping):
                     continue
-                for i, element in enumerate(
-                        section.get_shape().get_elements()):
+                for element in section.get_shape().get_elements():
                     anchors[element.value[0]] = \
-                        section_mapping.anchors[i][1]
+                        section_mapping.anchors[element.value[0]][1]
 
     coords = []
     for anchor in anchors:
