@@ -36,7 +36,8 @@ RoutingConstraints::RoutingConstraints(
     m_topology(topology),
     m_partitioned_vertex_descriptors(partitioned_vertex_descriptors),
     m_connection_routing_result(connection_routing_result)
-{}
+{
+}
 
 void RoutingConstraints::check() const
 {
@@ -1396,13 +1397,25 @@ RoutingConstraints::get_neurons_on_event_output() const
 				     m_topology.get_reference().out_edges(partitioned_vertex_descriptor)) {
 					auto const target_vertex_descriptor =
 					    m_topology.get_reference().target(out_edge_descriptor);
-					if (std::find(
+
+					// Connected to external population on other chip
+					if (auto const external_population =
+					        dynamic_cast<abstract::ExternalSourceNeuron const*>(
+					            &m_topology.get_reference().get(target_vertex_descriptor));
+					    external_population) {
+					}
+					// Execution instance transition
+					// TO-DO: This should not happen as a intermediate recorder is introduced for
+					// this transition
+					else if (
+					    std::find(
 					        m_partitioned_vertex_descriptors.begin(),
 					        m_partitioned_vertex_descriptors.end(),
 					        target_vertex_descriptor) != m_partitioned_vertex_descriptors.end()) {
 						// not on other execution instance
 						continue;
 					}
+
 					auto const& out_edge = m_topology.get_reference().get(out_edge_descriptor);
 					if (out_edge.port_on_source != 0) {
 						// no spikes
