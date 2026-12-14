@@ -311,32 +311,31 @@ grenade::common::LinkedTopology GreedyMapper::operator()(
 		std::sort(connectum_from_abstract_network.begin(), connectum_from_abstract_network.end());
 		std::sort(connectum_from_hardware_network.begin(), connectum_from_hardware_network.end());
 		if (connectum_from_abstract_network != connectum_from_hardware_network) {
-			std::vector<ConnectumConnection> missing_in_hardware_network;
-			std::set_difference(
-			    connectum_from_hardware_network.begin(), connectum_from_hardware_network.end(),
-			    connectum_from_abstract_network.begin(), connectum_from_abstract_network.end(),
-			    std::back_inserter(missing_in_hardware_network));
+			// Collect connectums which are generated from the hardware graph but not from the
+			// abstract graph.
 			std::vector<ConnectumConnection> missing_in_abstract_network;
 			std::set_difference(
+			    connectum_from_hardware_network.begin(), connectum_from_hardware_network.end(),
+			    connectum_from_abstract_network.begin(), connectum_from_abstract_network.end(),
+			    std::back_inserter(missing_in_abstract_network));
+
+			// Collect connectum which are generated from the abstract graph but not from the
+			// hardware graph.
+			std::vector<ConnectumConnection> missing_in_hardware_network;
+			std::set_difference(
 			    connectum_from_abstract_network.begin(), connectum_from_abstract_network.end(),
 			    connectum_from_hardware_network.begin(), connectum_from_hardware_network.end(),
-			    std::back_inserter(missing_in_abstract_network));
+			    std::back_inserter(missing_in_hardware_network));
+
 			if (missing_in_hardware_network.empty() && missing_in_abstract_network.empty()) {
 				throw std::logic_error("Size difference in abstract and hardware connectum but no "
 				                       "element difference found.");
 			}
+
 			LOG4CXX_ERROR(
 			    m_logger, "Size mismatch between abstract and hardware connectum: abstract("
 			                  << connectum_from_abstract_network.size() << "), hardware("
 			                  << connectum_from_hardware_network.size() << ").");
-			if (!missing_in_hardware_network.empty()) {
-				std::stringstream ss;
-				hate::IndentingOstream iss(ss);
-				iss << "Abstract network connectum missing in hardware network:\n";
-				iss << hate::Indentation("\t\t");
-				iss << hate::join(missing_in_hardware_network, "\n");
-				LOG4CXX_ERROR(m_logger, ss.str());
-			}
 			if (!missing_in_abstract_network.empty()) {
 				std::stringstream ss;
 				hate::IndentingOstream iss(ss);
@@ -345,6 +344,15 @@ grenade::common::LinkedTopology GreedyMapper::operator()(
 				iss << hate::join(missing_in_abstract_network, "\n");
 				LOG4CXX_ERROR(m_logger, ss.str());
 			}
+			if (!missing_in_hardware_network.empty()) {
+				std::stringstream ss;
+				hate::IndentingOstream iss(ss);
+				iss << "Abstract network connectum missing in hardware network:\n";
+				iss << hate::Indentation("\t\t");
+				iss << hate::join(missing_in_hardware_network, "\n");
+				LOG4CXX_ERROR(m_logger, ss.str());
+			}
+
 			throw std::runtime_error("Found mapping invalid.");
 		}
 	} catch (InvalidNetworkGraph const& error) {
