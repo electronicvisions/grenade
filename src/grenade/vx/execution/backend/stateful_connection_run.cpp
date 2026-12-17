@@ -69,7 +69,15 @@ RunTimeInfo run(StatefulConnection& connection, PlaybackProgram& program)
 		if (differential_config.at(i) && local_program.ppu_symbols) {
 			auto get_state = stadls::vx::v3::generate(
 			    execution::detail::generator::GetState(local_program.ppu_symbols.has_value()));
-			get_state_programs.emplace_back(get_state.builder.done());
+
+			stadls::vx::v3::PlaybackProgramBuilder get_state_builder;
+			get_state_builder.merge_back(
+			    stadls::vx::v3::generate(
+			        execution::detail::generator::PPUStop(*local_program.ppu_symbols))
+			        .builder);
+			get_state_builder.merge_back(get_state.builder);
+
+			get_state_programs.emplace_back(get_state_builder.done());
 			get_state_results[chip] = std::move(get_state.result);
 		} else {
 			get_state_programs.emplace_back(stadls::vx::v3::PlaybackProgram());
