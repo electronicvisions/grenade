@@ -3,6 +3,7 @@
 #include "grenade/common/multi_index_sequence.h"
 #include "grenade/common/multi_index_sequence/cuboid.h"
 #include "grenade/common/multi_index_sequence/list.h"
+#include <algorithm>
 #include <stdexcept>
 
 

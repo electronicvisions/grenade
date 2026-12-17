@@ -2,6 +2,7 @@
 
 #include "grenade/common/multi_index_sequence.h"
 #include "hate/join.h"
+#include <algorithm>
 #include <cassert>
 #include <ostream>
 #include <stdexcept>

@@ -10,6 +10,7 @@
 #include "grenade/common/time_domain_on_topology.h"
 #include "grenade/common/time_domain_runtimes.h"
 #include "hate/indent.h"
+#include <algorithm>
 #include <memory>
 #include <stdexcept>
 #include <log4cxx/logger.h>
